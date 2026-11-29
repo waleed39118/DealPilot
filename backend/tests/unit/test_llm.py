@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from dataclasses import dataclass, field
 from typing import Any
 from uuid import uuid4
 
@@ -15,7 +14,6 @@ from app.ai.llm.base import (
     ChatMessage,
     LLMRequest,
     LLMResponse,
-    LLMUsage,
     ModelRefusalError,
     ModelTier,
     Role,
@@ -29,32 +27,7 @@ from app.core.resilience.fallback import FallbackEvent
 from app.core.resilience.retry import RetryPolicy
 from app.domain.actions import OfferPrice, parse_proposed_action
 from app.healing.diagnostics import diagnose
-
-
-@dataclass
-class FakeProvider:
-    """Returns scripted answers or raises scripted errors, recording every request."""
-
-    name: str
-    script: list[Any] = field(default_factory=list)
-    requests: list[LLMRequest] = field(default_factory=list)
-
-    async def complete(self, request: LLMRequest) -> LLMResponse:
-        self.requests.append(request)
-        item = self.script.pop(0) if self.script else "{}"
-        if isinstance(item, BaseException):
-            raise item
-        text, stop = item if isinstance(item, tuple) else (item, StopReason.COMPLETE)
-        return LLMResponse(
-            text=text,
-            provider=self.name,
-            model=f"{self.name}-model",
-            stop_reason=stop,
-            usage=LLMUsage(input_tokens=10, output_tokens=5),
-        )
-
-    async def check(self) -> None:
-        return None
+from tests.fakes import FakeProvider
 
 
 def request(**overrides: Any) -> LLMRequest:

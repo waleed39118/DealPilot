@@ -14,6 +14,11 @@ dependencies = [
     "pydantic-settings>=2.7,<3",
     "cryptography>=44",
     "httpx>=0.27,<1",
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.32,<1",
+    "asyncpg>=0.30,<1",
+    "pyjwt[crypto]>=2.9,<3",
+    "python-multipart>=0.0.12",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +26,7 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",
+    "asyncpg-stubs>=0.30",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -41,8 +47,17 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "RUF"]
 # Bilingual (Arabic/English) product: Arabic letters are intentional, not look-alikes.
 ignore = ["RUF001", "RUF002", "RUF003"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency markers are evaluated once by the framework, not per call.
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Header", "fastapi.Query", "fastapi.Body", "fastapi.Path",
+    "app.api.deps.require",
+]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S311"]
+# SQL statements read better unwrapped.
+"app/db/repositories.py" = ["E501"]
 
 # ── Types ───────────────────────────────────────────────
 [tool.mypy]

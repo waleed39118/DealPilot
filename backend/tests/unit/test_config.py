@@ -23,6 +23,7 @@ LIVE_READY: dict[str, Any] = {
     "supabase_service_role_key": "service-role",
     "database_url": "postgresql://user:pass@db:5432/postgres",
     "llm_primary_provider": "primary",
+    "llm_primary_base_url": "https://llm.example.com/v1/",
     "llm_primary_api_key": "llm-key",
     "llm_primary_model": "model-x",
     "company_legal_name": "Example LLC",
@@ -187,3 +188,22 @@ def test_previous_master_keys_parsed_and_validated() -> None:
         build(master_encryption_previous_keys="1:" + base64.b64encode(b"short").decode())
     assert "32 bytes" in str(exc_info.value)
     assert build(master_encryption_previous_keys="").master_encryption_previous_keys is None
+
+
+def test_live_mode_validates_language_model_urls_and_partial_fallback() -> None:
+    with pytest.raises(ValidationError, match="LLM_PRIMARY_BASE_URL must be an https"):
+        build(**{**LIVE_READY, "llm_primary_base_url": "http://llm.example.com"})
+    with pytest.raises(ValidationError, match="LLM_FALLBACK_BASE_URL"):
+        build(**{**LIVE_READY, "llm_fallback_model": "backup-model"})
+    complete = build(
+        **{
+            **LIVE_READY,
+            "llm_fallback_provider": "backup",
+            "llm_fallback_base_url": "https://backup.example.com/v1",
+            "llm_fallback_api_key": "backup-key",
+            "llm_fallback_model": "backup-model",
+        }
+    )
+    assert complete.llm_fallback_configured
+    assert complete.llm_primary_base_url == "https://llm.example.com/v1"
+    assert not build().llm_fallback_configured

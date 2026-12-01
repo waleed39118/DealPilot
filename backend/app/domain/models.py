@@ -314,3 +314,63 @@ class Deal(DomainModel):
     version: int = Field(default=1, ge=1)
     created_at: AwareDatetime = Field(default_factory=_utcnow)
     updated_at: AwareDatetime = Field(default_factory=_utcnow)
+
+
+# ── Ideal customer profile ──────────────────────────────────────────────────
+
+
+class CompanySize(StrEnum):
+    MICRO = "micro"  # 1-9 employees
+    SMALL = "small"  # 10-49
+    MEDIUM = "medium"  # 50-249
+    LARGE = "large"  # 250-999
+    ENTERPRISE = "enterprise"  # 1000+
+
+
+class DecisionMaker(DomainModel):
+    title: ShortText
+    department: ShortText
+    why_they_buy: MediumText
+
+
+def _country_codes(values: list[str]) -> list[str]:
+    normalized = [value.upper() for value in values]
+    invalid = [value for value in normalized if not _COUNTRY_RE.match(value)]
+    if invalid:
+        raise ValueError(f"regions must be ISO 3166-1 alpha-2 codes: {', '.join(invalid)}")
+    return list(dict.fromkeys(normalized))
+
+
+CountryCodes = Annotated[list[str], AfterValidator(_country_codes)]
+
+
+class IcpContent(DomainModel):
+    """The analysable part of an ICP: what the model produces and a person may edit."""
+
+    summary: MediumText
+    summary_ar: MediumText | None = None
+    industries: list[ShortText] = Field(min_length=1, max_length=10)
+    company_sizes: frozenset[CompanySize] = Field(min_length=1)
+    regions: CountryCodes = Field(min_length=1, max_length=30)
+    decision_makers: list[DecisionMaker] = Field(min_length=1, max_length=10)
+    pain_points: list[MediumText] = Field(min_length=1, max_length=15)
+    buying_signals: list[MediumText] = Field(min_length=1, max_length=15)
+    disqualifiers: list[MediumText] = Field(default_factory=list, max_length=15)
+    assumptions: list[MediumText] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Inferences not stated in the brief, for the user to confirm.",
+    )
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
+class IdealCustomerProfile(IcpContent):
+    """An ICP with provenance; produced by the analyst agent or edited by a person."""
+
+    id: UUID = Field(default_factory=uuid4)
+    tenant_id: UUID
+    project_id: UUID
+    prompt_version: ShortText
+    source_provider: ShortText
+    source_model: ShortText
+    generated_at: AwareDatetime = Field(default_factory=_utcnow)

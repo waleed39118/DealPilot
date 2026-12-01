@@ -356,6 +356,7 @@ DealPilot/
 │   │   │       └── esign.py
 │   │   ├── core/
 │   │   │   ├── config.py             # pydantic-settings، APP_MODE
+│   │   │   ├── http.py               # طلبات HTTP الخارجية وتصنيف أخطائها موحداً
 │   │   │   ├── logging.py            # JSON logs + إخفاء البيانات الحساسة
 │   │   │   ├── errors.py             # تسلسل أخطاء موحد (Transient/Auth/Permanent)
 │   │   │   ├── security/
@@ -379,10 +380,10 @@ DealPilot/
 │   │   │   └── sandbox.py            # إعادة توجيه/منع المستلمين في sandbox
 │   │   ├── ai/
 │   │   │   ├── llm/
-│   │   │   │   ├── base.py           # واجهة LLMProvider
-│   │   │   │   ├── primary_provider.py
-│   │   │   │   ├── fallback_provider.py
-│   │   │   │   └── router.py         # اختيار النموذج + fallback
+│   │   │   │   ├── base.py           # واجهة LLMProvider + حماية النصوص الخارجية
+│   │   │   │   ├── chat_completions_provider.py  # محوّل HTTP موحد للمزود الأساسي والاحتياطي
+│   │   │   │   ├── factory.py        # بناء المزودات من الإعدادات
+│   │   │   │   └── router.py         # fallback + تحقق المخرجات المنظمة
 │   │   │   └── prompts/              # قوالب مرقمة الإصدار (ar/en)
 │   │   ├── agents/
 │   │   │   ├── orchestrator.py       # يقود آلة الحالة لكل صفقة
@@ -401,11 +402,11 @@ DealPilot/
 │   │   │   ├── voice_twilio.py       # ConversationRelay
 │   │   │   └── fax_provider.py
 │   │   ├── data_sources/
-│   │   │   ├── base.py
-│   │   │   ├── apollo.py
-│   │   │   ├── pdl.py
-│   │   │   ├── hunter.py
-│   │   │   └── mock.py               # لوضع sandbox والاختبارات
+│   │   │   ├── base.py               # الاستعلام وجهة الاتصال وواجهات المصادر
+│   │   │   ├── countries.py          # أسماء الدول ومناطقها الزمنية
+│   │   │   ├── apollo.py             # بحث جهات الاتصال المرخصة
+│   │   │   ├── hunter.py             # التحقق من صلاحية البريد
+│   │   │   └── mock.py               # لوضع sandbox والاختبارات (عناوين example.com فقط)
 │   │   ├── closing/
 │   │   │   ├── contracts.py          # توليد العقد من قالب
 │   │   │   ├── esign.py

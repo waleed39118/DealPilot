@@ -61,6 +61,9 @@ def test_agent_cannot_reach_contract_without_approval_path() -> None:
             check_transition(stage, S.CONTRACT_SENT, actor=Actor.AGENT, approval_id=uuid4())
     with pytest.raises(InvalidTransitionError, match="requires a recorded approval"):
         check_transition(S.AWAITING_APPROVAL, S.CONTRACT_SENT, actor=Actor.SYSTEM)
+    with pytest.raises(InvalidTransitionError, match="requires a recorded approval"):
+        check_transition(S.AWAITING_APPROVAL, S.CONTRACT_SENT, actor=Actor.AGENT)
+    check_transition(S.AWAITING_APPROVAL, S.CONTRACT_SENT, actor=Actor.HUMAN)  # own decision
     assert requires_approval(S.AWAITING_APPROVAL, S.CONTRACT_SENT)
     assert requires_approval(S.PENDING_FIRST_APPROVAL, S.CONTACTED)
 

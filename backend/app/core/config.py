@@ -99,13 +99,18 @@ class Settings(BaseSettings):
     )
 
     # ── Language model providers ────────────────────────────────────────────
+    # Both use the common "chat completions" HTTP interface; the provider value is a
+    # display label used in logs, incidents and the live feed.
     llm_primary_provider: str = ""
+    llm_primary_base_url: str = ""
     llm_primary_api_key: SecretStr | None = None
     llm_primary_model: str = ""
     llm_primary_fast_model: str = ""
     llm_fallback_provider: str = ""
+    llm_fallback_base_url: str = ""
     llm_fallback_api_key: SecretStr | None = None
     llm_fallback_model: str = ""
+    llm_fallback_fast_model: str = ""
 
     # ── Sender identity & legal footer (CAN-SPAM / GDPR) ────────────────────
     company_legal_name: str = ""
@@ -209,7 +214,13 @@ class Settings(BaseSettings):
             raise ValueError("email_from_address is not a valid email address")
         return value.lower()
 
-    @field_validator("public_base_url", "supabase_url", "privacy_policy_url")
+    @field_validator(
+        "public_base_url",
+        "supabase_url",
+        "privacy_policy_url",
+        "llm_primary_base_url",
+        "llm_fallback_base_url",
+    )
     @classmethod
     def _strip_trailing_slash(cls, value: str) -> str:
         return value.rstrip("/")
@@ -265,6 +276,18 @@ class Settings(BaseSettings):
             "LLM_PRIMARY_PROVIDER and LLM_PRIMARY_MODEL are required",
         )
         require(self.llm_primary_api_key is not None, "LLM_PRIMARY_API_KEY is required")
+        require(
+            self.llm_primary_base_url.startswith("https://"),
+            "LLM_PRIMARY_BASE_URL must be an https:// URL",
+        )
+        if self.llm_fallback_configured:
+            require(
+                self.llm_fallback_base_url.startswith("https://")
+                and self.llm_fallback_api_key is not None
+                and bool(self.llm_fallback_model),
+                "LLM_FALLBACK_BASE_URL (https), LLM_FALLBACK_API_KEY and LLM_FALLBACK_MODEL "
+                "are all required when a fallback provider is configured",
+            )
         require(bool(self.company_legal_name), "COMPANY_LEGAL_NAME is required")
         require(bool(self.company_postal_address), "COMPANY_POSTAL_ADDRESS is required (CAN-SPAM)")
         require(bool(self.privacy_policy_url), "PRIVACY_POLICY_URL is required (GDPR)")
@@ -296,6 +319,15 @@ class Settings(BaseSettings):
         return problems
 
     # ── Convenience accessors ───────────────────────────────────────────────
+    @property
+    def llm_fallback_configured(self) -> bool:
+        return bool(
+            self.llm_fallback_provider
+            or self.llm_fallback_base_url
+            or self.llm_fallback_api_key
+            or self.llm_fallback_model
+        )
+
     @property
     def is_live(self) -> bool:
         return self.app_mode is AppMode.LIVE

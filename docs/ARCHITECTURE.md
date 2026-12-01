@@ -42,7 +42,7 @@ flowchart LR
 
   subgraph Cloud["الخلفية السحابية (Render)"]
     API["FastAPI<br/>REST + Webhooks"]
-    W["Workers<br/>procrastinate"]
+    W["Workers<br/>Postgres job queue"]
     ORC["Agent Orchestrator<br/>Deal State Machine"]
     POL["Guardrails & Compliance<br/>Policy Engine"]
     WD["Watchdog<br/>Self-Healing"]

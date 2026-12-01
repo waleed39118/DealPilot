@@ -21,35 +21,20 @@ never included in error messages. Base URLs must use HTTPS, except a local serve
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
 from app.ai.llm.base import LLMRequest, LLMResponse, LLMUsage, ModelTier, StopReason
-from app.core.errors import (
-    DealPilotError,
-    NetworkError,
-    TimeoutExceededError,
-    TransientError,
-    error_from_http_status,
-)
+from app.core.errors import DealPilotError, TransientError
+from app.core.http import default_client, send_json, validate_base_url
+
+__all__ = ["ChatCompletionsProvider", "validate_base_url"]
 
 _FINISH_REASONS = {
     "stop": StopReason.COMPLETE,
     "length": StopReason.MAX_TOKENS,
     "content_filter": StopReason.REFUSED,
 }
-_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-_ERROR_MESSAGE_LIMIT = 200
-
-
-def validate_base_url(url: str) -> str:
-    parts = urlsplit(url)
-    if not parts.netloc:
-        raise ValueError("base URL must be absolute, e.g. https://api.example.com/v1")
-    if parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in _LOCAL_HOSTS):
-        return url.rstrip("/")
-    raise ValueError("base URL must use https:// (http:// is allowed only for localhost)")
 
 
 class ChatCompletionsProvider:
@@ -77,9 +62,7 @@ class ChatCompletionsProvider:
         self._supports_json_mode = supports_json_mode
         self._max_tokens_param = max_tokens_param
         self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=httpx.Timeout(timeout_seconds, connect=10.0)
-        )
+        self._client = client or default_client(timeout_seconds)
 
     def __repr__(self) -> str:
         return f"ChatCompletionsProvider(name={self.name!r}, base_url={self._base_url!r})"
@@ -111,61 +94,15 @@ class ChatCompletionsProvider:
 
     # ── Internals ───────────────────────────────────────────────────────────
     async def _send(self, method: str, path: str, **kwargs: Any) -> Any:
-        try:
-            response = await self._client.request(
-                method,
-                f"{self._base_url}{path}",
-                headers={"Authorization": f"Bearer {self._api_key}"},
-                **kwargs,
-            )
-        except httpx.ConnectTimeout as exc:
-            raise TimeoutExceededError(
-                "connection timed out", provider=self.name, may_have_succeeded=False
-            ) from exc
-        except httpx.TimeoutException as exc:
-            raise TimeoutExceededError(
-                "no response in time", provider=self.name, may_have_succeeded=True
-            ) from exc
-        except httpx.ConnectError as exc:
-            raise NetworkError(
-                "could not connect", provider=self.name, may_have_succeeded=False
-            ) from exc
-        except httpx.TransportError as exc:
-            raise NetworkError(
-                f"transport error ({type(exc).__name__})",
-                provider=self.name,
-                may_have_succeeded=True,
-            ) from exc
-
-        if response.status_code >= 400:
-            raise error_from_http_status(
-                response.status_code,
-                provider=self.name,
-                message=self._error_message(response),
-                retry_after_header=response.headers.get("retry-after"),
-            )
-        try:
-            return response.json()
-        except ValueError as exc:
-            raise TransientError(
-                "provider returned a non-JSON response", provider=self.name
-            ) from exc
-
-    def _error_message(self, response: httpx.Response) -> str:
-        detail = ""
-        try:
-            data = response.json()
-        except ValueError:
-            data = None
-        if isinstance(data, dict):
-            error = data.get("error")
-            if isinstance(error, dict):
-                detail = str(error.get("message") or error.get("type") or "")
-            elif isinstance(error, str):
-                detail = error
-        detail = detail.replace(self._api_key, "[redacted]")[:_ERROR_MESSAGE_LIMIT]
-        base = f"{self.name} returned HTTP {response.status_code}"
-        return f"{base}: {detail}" if detail else base
+        return await send_json(
+            self._client,
+            method,
+            f"{self._base_url}{path}",
+            provider=self.name,
+            redact=(self._api_key,),
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            **kwargs,
+        )
 
     def _parse(self, body: Any, model: str) -> LLMResponse:
         try:

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least privilege: the main window may only check for and install signed updates.",
+  "windows": ["main"],
+  "permissions": ["core:default", "updater:default"]
+}

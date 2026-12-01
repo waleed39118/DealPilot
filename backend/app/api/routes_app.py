@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.agents.orchestrator import ApprovalError, DealContext, Outcome
 from app.api.auth import Principal, Role
 from app.api.deps import get_services, require
+from app.api.ops import opt_out
 from app.api.schemas import (
     ApprovalDecision,
     ApprovalOut,
@@ -147,6 +148,38 @@ async def pause_project(
 
 
 # ── Deals ───────────────────────────────────────────────────────────────────
+
+
+@router.get("/deals")
+async def list_deals(
+    project_id: UUID | None = None,
+    principal: Principal = Depends(require(*ANY)),
+    services: Services = Depends(get_services),
+) -> list[dict[str, Any]]:
+    rows = await services.pool.fetch(
+        "select d.id, d.project_id, d.stage, d.match_score, d.agreed_price, d.currency, "
+        "d.updated_at, p.full_name, p.company_name, p.country from deals d "
+        "join prospects p on p.id = d.prospect_id "
+        "where d.tenant_id = $1 and ($2::uuid is null or d.project_id = $2) "
+        "order by d.updated_at desc limit 200",
+        principal.tenant_id,
+        project_id,
+    )
+    return [
+        {
+            "id": str(r["id"]),
+            "project_id": str(r["project_id"]),
+            "stage": r["stage"],
+            "match_score": r["match_score"],
+            "agreed_price": str(r["agreed_price"]) if r["agreed_price"] is not None else None,
+            "currency": r["currency"],
+            "updated_at": r["updated_at"].isoformat(),
+            "prospect_name": r["full_name"],
+            "company_name": r["company_name"],
+            "country": r["country"],
+        }
+        for r in rows
+    ]
 
 
 @router.get("/deals/{deal_id}")
@@ -322,6 +355,26 @@ async def mark_won(
     outcome = await services.orchestrator(principal.tenant_id).submit(action, ctx)
     await _audit(services, principal, "deal.won", "deal", str(deal_id))
     return _outcome(outcome)
+
+
+@router.post("/prospects/{prospect_id}/erase")
+async def erase_prospect(
+    prospect_id: UUID,
+    principal: Principal = Depends(require(Role.OWNER, mfa=True)),
+    services: Services = Depends(get_services),
+) -> dict[str, Any]:
+    """GDPR erasure: stop all contact, then delete the person's data (deals and messages
+    cascade). Only the keyed lookup hashes stay on the suppression list, so the person is
+    never contacted again; they cannot be reversed into an address."""
+    prospect = await services.prospects.get(principal.tenant_id, prospect_id)
+    if prospect is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "prospect not found")
+    await opt_out(services, prospect, reason="erasure request")
+    await services.pool.execute(
+        "delete from prospects where tenant_id = $1 and id = $2", principal.tenant_id, prospect_id
+    )
+    await _audit(services, principal, "prospect.erase", "prospect", str(prospect_id))
+    return {"id": str(prospect_id), "status": "erased"}
 
 
 # ── Approvals ───────────────────────────────────────────────────────────────

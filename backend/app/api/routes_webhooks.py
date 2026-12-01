@@ -72,19 +72,22 @@ async def _twilio_form(request: Request, services: Services) -> dict[str, str]:
 @router.post("/twilio/inbound")
 async def twilio_inbound(request: Request, services: Services = Depends(get_services)) -> Response:
     form = await _twilio_form(request, services)
-    sender = form.get("From", "").removeprefix("whatsapp:")
+    raw_sender = form.get("From", "")
     body = form.get("Body", "").strip()
-    channel = Channel.WHATSAPP if form.get("From", "").startswith("whatsapp:") else Channel.VOICE
-    if sender and body:
+    if not raw_sender.startswith("whatsapp:"):
+        # Plain SMS is not a supported channel; carriers handle SMS STOP keywords themselves.
+        logger.info("ignored non-WhatsApp inbound message %s", form.get("MessageSid"))
+    elif body:
+        sender = raw_sender.removeprefix("whatsapp:")
         for prospect in await services.prospects.find_any_tenant_by_contact(sender):
             outcome = await receive_inbound(
                 services,
                 prospect,
-                channel=channel,
+                channel=Channel.WHATSAPP,
                 body=body,
                 provider_message_id=form.get("MessageSid"),
             )
-            logger.info("inbound %s for prospect %s: %s", channel.value, prospect.id, outcome)
+            logger.info("inbound whatsapp for prospect %s: %s", prospect.id, outcome)
     return Response(_EMPTY_TWIML, media_type="application/xml")
 
 

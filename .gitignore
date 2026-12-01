@@ -35,3 +35,7 @@ apps/desktop/src-tauri/target/
 Thumbs.db
 .idea/
 .vscode/
+
+# ── Desktop build outputs ───────────────────────────────
+apps/desktop/dist/
+apps/desktop/src-tauri/gen/

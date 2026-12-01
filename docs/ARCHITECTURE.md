@@ -272,7 +272,7 @@ flowchart TD
 | الأسرار | مفتاح `service_role` في الخلفية فقط؛ العملاء يستخدمون `anon key` + JWT المستخدم. توكنات الجلسة على Desktop في OS Keychain، وعلى الهاتف في `expo-secure-store`. |
 | Webhooks | تحقق إلزامي من `X-Twilio-Signature` وتوقيع SendGrid/Resend؛ رفض أي طلب غير موقع |
 | Prompt Injection | رسائل العملاء الواردة بيانات غير موثوقة؛ الوكيل لا يملك أدوات تتجاوز Guardrails؛ مخرجات منظمة يُتحقق منها |
-| الاعتماديات | `pip-audit` + `pnpm audit` + Dependabot في CI |
+| الاعتماديات | `pip-audit` + `npm audit` + Dependabot في CI |
 
 ---
 
@@ -325,8 +325,7 @@ erDiagram
 DealPilot/
 ├── README.md
 ├── .gitignore
-├── pnpm-workspace.yaml               # مساحة عمل TypeScript (desktop + mobile + packages)
-├── package.json
+├── package.json                      # مساحة عمل npm (الحزمة المشتركة + تطبيق سطح المكتب)
 │
 ├── docs/
 │   ├── ARCHITECTURE.md               # هذه الوثيقة
@@ -434,32 +433,28 @@ DealPilot/
 │   │   └── 0003_realtime_jobs.sql    # البث اللحظي + طابور المهام (SKIP LOCKED)
 │   └── tests/                        # تشغيل الترحيلات وفحص العزل على PostgreSQL محلي
 │
-├── packages/                         # TypeScript مشترك
-│   ├── shared-types/                 # أنواع مولدة من OpenAPI + Supabase
-│   ├── api-client/
-│   ├── realtime/                     # اشتراك activity_events
-│   ├── i18n/                         # ar.json / en.json + RTL/LTR
-│   └── design-tokens/                # الأزرق السماوي، الأخضر النعناعي، الأبيض
+├── packages/
+│   └── shared/                       # TypeScript مشترك بين التطبيقين: الأنواع، عميل الواجهة البرمجية،
+│                                     # النصوص العربية/الإنجليزية + اتجاه الكتابة، ترجمة الأحداث، الألوان
 │
 ├── apps/
 │   ├── desktop/                      # Tauri 2 + React + Vite
 │   │   ├── src-tauri/
-│   │   │   ├── tauri.conf.json       # updater موقع + CSP صارم
-│   │   │   ├── capabilities/
-│   │   │   └── src/main.rs
+│   │   │   ├── tauri.conf.json       # تحديثات موقعة + CSP صارم
+│   │   │   ├── capabilities/         # أقل صلاحيات ممكنة
+│   │   │   └── src/                  # main.rs + lib.rs
 │   │   └── src/
-│   │       ├── main.tsx
-│   │       ├── App.tsx
-│   │       ├── pages/                # Dashboard, Projects, Deals, LiveFeed,
-│   │       │                         # Approvals, Incidents, Settings
-│   │       ├── components/
-│   │       └── hooks/
-│   └── mobile/                       # Expo + expo-router
-│       ├── app.json
-│       └── app/
-│           ├── (auth)/
-│           ├── (tabs)/               # feed, approvals, deals, settings
-│           └── deal/[id].tsx         # المحادثة + زر Takeover
+│   │       ├── App.tsx               # التنقل + عداد الموافقات اللحظي + زر الإيقاف
+│   │       ├── pages/                # Login, Dashboard, Deals, Approvals, Projects, Settings
+│   │       ├── components/           # LiveFeed, MfaPrompt, ui
+│   │       └── lib/                  # clients, i18n, env
+│   └── mobile/                       # Expo (React Native)
+│       ├── app.json                  # إشعارات + تحديثات OTA
+│       ├── metro.config.js           # ربط الحزمة المشتركة
+│       └── src/
+│           ├── App.tsx               # تبويبات سفلية كبيرة
+│           ├── screens/              # Feed, Approvals, Deals, Settings, Login, Mfa
+│           └── lib/                  # clients (جلسة في التخزين الآمن)، push، i18n
 │
 └── .github/
     └── workflows/
@@ -469,6 +464,8 @@ DealPilot/
 ---
 
 ## 10. خطة التنفيذ المرحلية (ملف كامل في كل خطوة)
+
+> **الحالة: اكتملت كل المراحل (أ إلى ح).** التفاصيل والتحقق في طلبات الدمج 1 إلى 5.
 
 يُكتب كل ملف **كاملاً دون أي اختصار** (لا `# باقي الكود هنا`)، ويُختبر قبل الانتقال، وينتظر تأكيد **Done**.
 

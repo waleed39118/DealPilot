@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "dealpilot-backend"
 version = "0.1.0"
 description = "DealPilot backend: sales automation engine, guardrails, and self-healing services."
-readme = "../README.md"
+readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Proprietary" }
 dependencies = [
@@ -22,10 +22,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Check tools are pinned so local runs and CI give identical results.
 dev = [
-    "pytest>=8.3",
-    "ruff>=0.8",
-    "mypy>=1.13",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
     "asyncpg-stubs>=0.30",
 ]
 
@@ -36,6 +37,10 @@ packages = ["app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    # Test-client notice from a third-party library; runtime code does not use it.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 
 # ── Lint / Format ───────────────────────────────────────
 [tool.ruff]

@@ -85,7 +85,13 @@ async def prospect_project(services: Services, job: Job) -> None:
             actor=Actor.SYSTEM,
             reason=f"found via {prospect.data_source}",
         )
-        decision = await matcher.assess(icp, prospect)
+        origin = result.sources.get(prospect.id)
+        decision = await matcher.assess(
+            icp,
+            prospect,
+            industry=origin.industry if origin else None,
+            employees=origin.employees if origin else None,
+        )
         target = DealStage.QUALIFIED if decision.qualified else DealStage.DISQUALIFIED
         final, second = transition(
             researched,
@@ -120,7 +126,7 @@ async def pitch_deal(services: Services, job: Job) -> None:
         consents=ctx.consents,
         is_suppressed=ctx.is_suppressed,
         sandbox=services.sandbox,
-        at=ctx.deal.updated_at,
+        at=services.clock(),
     )
     if choice.channel is None:
         logger.info("deal %s: %s", ctx.deal.id, choice.reason)
@@ -157,7 +163,7 @@ async def handle_inbound(services: Services, job: Job) -> None:
         deal=ctx.deal,
         prospect=ctx.prospect,
         inbound=inbound,
-        history=history[:-1],
+        history=[message for message in history if message.id != inbound.id],
     )
     for action in actions:
         current = await services.contexts.load(tenant, deal_id)

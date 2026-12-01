@@ -127,6 +127,7 @@ def test_full_filtering_pipeline() -> None:
         "no_contact_details": 1,
     }
     saudi, british, _ = result.prospects
+    assert result.sources[saudi.id].employees == 100  # firmographics kept for matching
     assert saudi.language is Language.AR
     assert saudi.timezone == "Asia/Riyadh"
     assert british.language is Language.EN

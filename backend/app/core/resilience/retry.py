@@ -69,7 +69,7 @@ async def retry_async[T](
     operation_fn: Callable[[], Awaitable[T]],
     *,
     operation: str,
-    policy: RetryPolicy = RetryPolicy(),  # noqa: B008  (immutable dataclass)
+    policy: RetryPolicy = RetryPolicy(),
     provider: str | None = None,
     retry_ambiguous: bool = False,
     on_retry: RetryCallback | None = None,

@@ -5,8 +5,9 @@ The language model may *propose* a stage change; only this module decides whethe
 is allowed. Rules are structural guarantees, independent of any prompt:
 
 * Allowed edges are listed explicitly in ``_TRANSITIONS``; anything else is rejected.
-* A contract can only be sent from ``AWAITING_APPROVAL`` and only with an approval id,
-  so no path lets the agent send a binding contract without a human decision.
+* A contract can only be sent from ``AWAITING_APPROVAL`` and only with an approval id
+  or by a human directly (a human's own action is the decision), so no path lets the
+  agent or the system send a binding contract without a human decision.
 * ``HUMAN_TAKEOVER`` is entered and left only by a human: while a person holds the
   conversation the agent cannot act on the deal.
 * ``WON`` is set only by a human or by the system (signature/payment webhooks).
@@ -153,7 +154,7 @@ def check_transition(
         raise InvalidTransitionError("only a human can take over or release a conversation")
     if to_stage is S.WON and actor is Actor.AGENT:
         raise InvalidTransitionError("the agent cannot mark a deal as won")
-    if requires_approval(from_stage, to_stage) and approval_id is None:
+    if requires_approval(from_stage, to_stage) and approval_id is None and actor is not Actor.HUMAN:
         raise InvalidTransitionError(
             f"transition '{from_stage}' → '{to_stage}' requires a recorded approval"
         )

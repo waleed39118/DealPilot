@@ -370,3 +370,27 @@ def test_stage_changes() -> None:
     assert evaluate(to_won, ctx).codes == ("invalid_stage_change",)
     to_approval = ChangeStage(deal_id=ctx.deal.id, rationale="ask", to_stage=S.AWAITING_APPROVAL)
     assert evaluate(to_approval, ctx).allowed
+
+
+def test_contract_proposed_during_negotiation_routes_to_approval() -> None:
+    ctx = build_ctx(S.NEGOTIATING)
+    action = SendContract(
+        deal_id=ctx.deal.id,
+        rationale="customer accepted",
+        price=Decimal("9500"),
+        currency="SAR",
+        payment_term=PaymentTerm.UPFRONT,
+        document_ref="contracts/1.pdf",
+    )
+    decision = evaluate(action, ctx)
+    assert decision.verdict is Verdict.REQUIRE_APPROVAL
+    assert decision.codes == ("contract_requires_approval",)
+
+
+def test_conversation_replies_are_not_throttled_but_capped() -> None:
+    recent = {"touches_without_reply": 1, "last_touch_at": NOW - timedelta(minutes=1)}
+    ctx = build_ctx(S.NEGOTIATING, deal_overrides=recent)
+    assert evaluate(message(ctx), ctx).allowed
+    spamming = {"touches_without_reply": 3, "last_touch_at": NOW - timedelta(minutes=1)}
+    ctx = build_ctx(S.NEGOTIATING, deal_overrides=spamming)
+    assert evaluate(message(ctx), ctx).codes == ("max_touches_reached",)

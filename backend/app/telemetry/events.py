@@ -40,6 +40,7 @@ class EventType(StrEnum):
     APPROVAL_DECIDED = "approval_decided"
     ACTION_DEFERRED = "action_deferred"
     ACTION_DENIED = "action_denied"
+    ACTION_FAILED = "action_failed"
     STAGE_CHANGED = "stage_changed"
     HUMAN_TAKEOVER = "human_takeover"
     DEAL_WON = "deal_won"

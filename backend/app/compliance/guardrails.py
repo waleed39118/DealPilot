@@ -63,9 +63,13 @@ from app.domain.models import (
 S = DealStage
 
 _PRE_CONTACT_STAGES = frozenset({S.NEW, S.RESEARCHED})
+# One-way outreach: the minimum interval between messages applies only here. Once the
+# customer is in a two-way conversation, only the unanswered-message cap applies.
+_OUTREACH_STAGES = frozenset({S.CONTACTED, S.FOLLOW_UP, S.DORMANT})
 _FIRST_CONTACT_STAGES = frozenset({S.QUALIFIED, S.PENDING_FIRST_APPROVAL})
 _OFFER_STAGES = frozenset({S.ENGAGED, S.NEGOTIATING, S.AWAITING_APPROVAL, S.CONTRACT_SENT})
-_CONTRACT_STAGES = frozenset({S.AWAITING_APPROVAL, S.CONTRACT_SENT})
+# A contract may be proposed during negotiation; it always routes to the owner's approval.
+_CONTRACT_STAGES = frozenset({S.NEGOTIATING, S.AWAITING_APPROVAL, S.CONTRACT_SENT})
 _INVOICE_STAGES = frozenset({S.CONTRACT_SENT, S.WON})
 
 
@@ -263,7 +267,7 @@ def _check_message(action: SendMessage, ctx: GuardrailContext) -> list[Reason]:
                     f"{deal.touches_without_reply} unanswered messages already sent",
                 )
             )
-        elif deal.last_touch_at is not None:
+        elif deal.stage in _OUTREACH_STAGES and deal.last_touch_at is not None:
             earliest = deal.last_touch_at + timedelta(hours=policy.min_hours_between_touches)
             if ctx.now < earliest:
                 reasons.append(

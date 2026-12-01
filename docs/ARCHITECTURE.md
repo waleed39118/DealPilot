@@ -15,7 +15,7 @@
 | D4 | **Supabase** (Postgres + Auth + Realtime + Storage + RLS) | Firebase | بيانات CRM علائقية (صفقات/عملاء/رسائل)، SQL، عزل صارم عبر Row-Level Security، و 2FA (TOTP) مدمج. |
 | D5 | **Supabase Realtime** (وهو WebSocket) كقناة لحظية وحيدة؛ الخلفية تكتب في جدول `activity_events` والعملاء يستمعون | خادم WebSocket منفصل | مصدر حقيقة واحد ودائم؛ لا يضيع حدث إذا كان الهاتف غير متصل؛ مكوّن بنية تحتية أقل. |
 | D6 | **آلة حالة صريحة للصفقة (Deal State Machine) + طبقة LLM مجردة** (مزود أساسي + مزود احتياطي، يُحددان من الإعدادات) | CrewAI / LangChain | منطق المبيعات تسلسل حالات قابل للتدقيق؛ الأطر الثقيلة تُخفي التحكم وتضيف اعتماديات. الذكاء الاصطناعي يقترح، والسياسة البرمجية تقرر. |
-| D7 | **طابور مهام على Postgres** (`procrastinate`) | Redis + Celery | لا خادم إضافي، مهام دائمة (durable)، تكرار موثوق، Dead-Letter. |
+| D7 | **طابور مهام على Postgres** (جدول `jobs` + `FOR UPDATE SKIP LOCKED`) | Redis + Celery | لا خادم إضافي، مهام دائمة (durable)، لا تُنفذ المهمة مرتين، إعادة جدولة المهام العالقة. |
 | D8 | **مصادر بيانات مرخصة فقط** (Apollo.io / People Data Labs / Hunter للتحقق) | Scraping لـ LinkedIn أو المواقع | مخالف لشروط الخدمة ويعرّضك لمسؤولية GDPR؛ مصدر كل جهة اتصال يُسجل (Data Provenance). |
 | D9 | **ملفات صغيرة متخصصة** بدل ملف ضخم مثل `ai_sales_agent.py` | ملف أحادي (Monolith) | الملف الأحادي غير قابل للاختبار أو الصيانة. المكافئ هنا: `agents/orchestrator.py` + `healing/watchdog.py` + الوحدات المرتبطة. |
 
@@ -339,21 +339,17 @@ DealPilot/
 │   ├── .env.example                  # أسماء المتغيرات فقط — بلا قيم
 │   ├── Dockerfile
 │   ├── app/
-│   │   ├── main.py                   # إنشاء التطبيق، middleware، lifespan
+│   │   ├── main.py                   # تطبيق FastAPI (uvicorn app.main:create_app --factory)
+│   │   ├── services.py               # بناء كل المكونات من الإعدادات (مع إمكانية الاستبدال في الاختبارات)
 │   │   ├── api/
-│   │   │   ├── deps.py               # التحقق من JWT، tenant، 2FA
-│   │   │   ├── routes/
-│   │   │   │   ├── health.py
-│   │   │   │   ├── projects.py
-│   │   │   │   ├── prospects.py
-│   │   │   │   ├── deals.py
-│   │   │   │   ├── approvals.py
-│   │   │   │   ├── takeover.py
-│   │   │   │   └── system.py         # Kill switch، وضع sandbox/live
-│   │   │   └── webhooks/
-│   │   │       ├── twilio.py         # Voice + WhatsApp (تحقق التوقيع)
-│   │   │       ├── email.py          # SendGrid / Resend events + inbound
-│   │   │       └── esign.py
+│   │   │   ├── auth.py               # التحقق من رموز Supabase (JWKS/HS256) + المصادقة الثنائية (aal2)
+│   │   │   ├── deps.py               # المستخدم والحساب والدور
+│   │   │   ├── schemas.py
+│   │   │   ├── ops.py                # إلغاء الاشتراك واستقبال ردود العملاء (مسار موحد)
+│   │   │   ├── voice_token.py        # رمز قصير العمر لجلسة المكالمة
+│   │   │   ├── routes_app.py         # المشاريع، الصفقات، الموافقات، الاستلام، العقود، زر الإيقاف
+│   │   │   ├── routes_public.py      # فحص الصحة + صفحة إلغاء الاشتراك
+│   │   │   └── routes_webhooks.py    # Twilio / SendGrid / Resend / البريد الوارد / المكالمة الحية
 │   │   ├── core/
 │   │   │   ├── config.py             # pydantic-settings، APP_MODE
 │   │   │   ├── http.py               # طلبات HTTP الخارجية وتصنيف أخطائها موحداً
@@ -419,23 +415,24 @@ DealPilot/
 │   │   │   ├── watchdog.py
 │   │   │   └── incidents.py
 │   │   ├── workers/
-│   │   │   ├── queue.py              # procrastinate app
-│   │   │   └── tasks.py
+│   │   │   ├── main.py               # حلقة المهام + المراقب الدوري (python -m app.workers.main)
+│   │   │   ├── scheduler.py          # الإجراءات المؤجلة كمهام
+│   │   │   └── tasks.py              # التحليل، البحث، العرض الأول، الرد، الإجراء المؤجل
 │   │   └── db/
-│   │       ├── client.py             # Supabase/Postgres (service role)
-│   │       └── repositories/         # مستودع لكل كيان
+│   │       ├── cipher.py             # مفتاح بيانات لكل حساب + فهرس بحث غير كاشف
+│   │       └── repositories.py       # تنفيذ PostgreSQL لكل واجهة تخزين
 │   └── tests/
 │       ├── unit/
-│       ├── integration/
+│       ├── integration/              # PostgreSQL حقيقي + رحلة كاملة عبر الواجهة البرمجية
 │       └── chaos/                    # حقن الأعطال (§5)
 │
 ├── supabase/
 │   ├── config.toml
 │   ├── migrations/
-│   │   ├── 0001_schema.sql
-│   │   ├── 0002_rls_policies.sql
-│   │   └── 0003_realtime.sql
-│   └── seed.sql                      # بيانات sandbox فقط
+│   │   ├── 0001_schema.sql           # الجداول (البيانات الشخصية مشفرة) + سجل تدقيق غير قابل للتعديل
+│   │   ├── 0002_rls.sql              # عزل الحسابات: قراءة للأعضاء، الكتابة عبر الخادم فقط
+│   │   └── 0003_realtime_jobs.sql    # البث اللحظي + طابور المهام (SKIP LOCKED)
+│   └── tests/                        # تشغيل الترحيلات وفحص العزل على PostgreSQL محلي
 │
 ├── packages/                         # TypeScript مشترك
 │   ├── shared-types/                 # أنواع مولدة من OpenAPI + Supabase

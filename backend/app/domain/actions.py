@@ -112,6 +112,8 @@ ProposedAction = Annotated[
 ]
 
 _ADAPTER: TypeAdapter[ProposedAction] = TypeAdapter(ProposedAction)
+# For trusted, already-validated data (e.g. rows written by this service).
+PROPOSED_ACTION_ADAPTER = _ADAPTER
 
 # Actions that create a commitment towards the customer.
 COMMITTING_KINDS = frozenset({"send_contract", "send_invoice"})

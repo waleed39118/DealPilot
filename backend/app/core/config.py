@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
+import hmac
 import re
 from enum import StrEnum
 from functools import lru_cache
@@ -81,6 +83,17 @@ class Settings(BaseSettings):
     # ── Database / Realtime ─────────────────────────────────────────────────
     supabase_url: str = ""
     supabase_service_role_key: SecretStr | None = None
+    supabase_jwt_secret: SecretStr | None = Field(
+        default=None,
+        description="Legacy HS256 JWT secret; when unset, tokens are verified with JWKS.",
+    )
+    require_mfa_for_sensitive_actions: bool = Field(
+        default=True,
+        description="Approvals, activation and disabling the kill switch need 2FA (aal2).",
+    )
+    inbound_email_token: SecretStr | None = Field(
+        default=None, description="Secret path segment for the inbound email parse webhook."
+    )
     database_url: SecretStr | None = Field(
         default=None, description="Direct Postgres connection string (job queue)."
     )
@@ -90,6 +103,13 @@ class Settings(BaseSettings):
         description="Base64-encoded 32-byte key-encryption key (KEK)."
     )
     master_encryption_key_version: int = Field(default=1, ge=1)
+    blind_index_key: SecretStr | None = Field(
+        default=None,
+        description=(
+            "Base64 32-byte key for exact-match lookup hashes (email/phone). Defaults to a key "
+            "derived from the master key; set it explicitly before rotating the master key."
+        ),
+    )
     master_encryption_previous_keys: SecretStr | None = Field(
         default=None,
         description=(
@@ -178,6 +198,9 @@ class Settings(BaseSettings):
         "hunter_api_key",
         "expo_access_token",
         "stripe_secret_key",
+        "supabase_jwt_secret",
+        "inbound_email_token",
+        "blind_index_key",
         "master_encryption_previous_keys",
         mode="before",
     )
@@ -347,6 +370,13 @@ class Settings(BaseSettings):
     def master_key_bytes(self) -> bytes:
         """Decoded 32-byte KEK. Call only where the key is actually used."""
         return base64.b64decode(self.master_encryption_key.get_secret_value())
+
+    def blind_index_key_bytes(self) -> bytes:
+        if self.blind_index_key is not None:
+            return _decode_aes_key(self.blind_index_key.get_secret_value(), "blind_index_key")
+        return hmac.new(
+            self.master_key_bytes(), b"dealpilot/blind-index/v1", hashlib.sha256
+        ).digest()
 
     def master_keys(self) -> dict[int, bytes]:
         """Every usable KEK by version: the active key plus retired ones."""

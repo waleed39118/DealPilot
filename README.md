@@ -1,5 +1,27 @@
 # DealPilot
 
-Autonomous sales & deal-closing platform — cloud backend, desktop console, and mobile companion with real-time sync.
+منظومة مبيعات ذكية متكاملة: تبدأ من تحليل المشروع وتحديد العميل المثالي، ثم البحث عن العملاء المحتملين، ثم التواصل والتفاوض، وتنتهي بإرسال العقد والفاتورة.
+كل ذلك ضمن حدود صارمة، وبموافقتك على كل قرار مهم، مع لوحة تحكم على سطح المكتب وتطبيق على الهاتف يعرضان كل خطوة لحظياً.
 
-- Architecture & directory structure: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+| المكوّن | التقنية |
+|---------|---------|
+| الخادم والوكلاء | Python 3.12، وFastAPI، وطابور مهام على PostgreSQL |
+| قاعدة البيانات والمزامنة اللحظية | Supabase (PostgreSQL وRLS وRealtime وAuth مع مصادقة ثنائية) |
+| سطح المكتب | Tauri 2، وReact، وTypeScript |
+| الهاتف | Expo (React Native) |
+
+## الوثائق
+- [المخطط المعماري وهيكلة المشروع](docs/ARCHITECTURE.md)
+- [دليل التثبيت والتشغيل والربط](docs/SETUP.md)
+- [الأمن السيبراني](docs/SECURITY.md)
+- [الامتثال القانوني](docs/COMPLIANCE.md)
+
+## البدء السريع للمطورين
+
+```bash
+cd backend && pip install -e ".[dev]" && pytest
+```
+
+```bash
+npm ci && npm run typecheck
+```

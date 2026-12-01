@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.agents.orchestrator import ApprovalError, DealContext, Outcome
 from app.api.auth import Principal, Role
 from app.api.deps import get_services, require
+from app.api.ops import opt_out
 from app.api.schemas import (
     ApprovalDecision,
     ApprovalOut,
@@ -354,6 +355,26 @@ async def mark_won(
     outcome = await services.orchestrator(principal.tenant_id).submit(action, ctx)
     await _audit(services, principal, "deal.won", "deal", str(deal_id))
     return _outcome(outcome)
+
+
+@router.post("/prospects/{prospect_id}/erase")
+async def erase_prospect(
+    prospect_id: UUID,
+    principal: Principal = Depends(require(Role.OWNER, mfa=True)),
+    services: Services = Depends(get_services),
+) -> dict[str, Any]:
+    """GDPR erasure: stop all contact, then delete the person's data (deals and messages
+    cascade). Only the keyed lookup hashes stay on the suppression list, so the person is
+    never contacted again; they cannot be reversed into an address."""
+    prospect = await services.prospects.get(principal.tenant_id, prospect_id)
+    if prospect is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "prospect not found")
+    await opt_out(services, prospect, reason="erasure request")
+    await services.pool.execute(
+        "delete from prospects where tenant_id = $1 and id = $2", principal.tenant_id, prospect_id
+    )
+    await _audit(services, principal, "prospect.erase", "prospect", str(prospect_id))
+    return {"id": str(prospect_id), "status": "erased"}
 
 
 # ── Approvals ───────────────────────────────────────────────────────────────

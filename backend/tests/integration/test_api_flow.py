@@ -12,6 +12,7 @@ import secrets
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 from urllib.parse import urlencode
 from uuid import UUID, uuid4
@@ -383,6 +384,25 @@ def test_full_flow_through_the_api(system: Any) -> None:
     after = client.post(f"/v1/deals/{deal_id}/messages", headers=token(owner), json=message).json()
     assert after["verdict"] == "deny"
     assert len(email.sent) == 2  # nothing more was sent
+
+    # GDPR erasure: data deleted, contact stays suppressed (hash only), audit kept.
+    prospect_id = client.portal.call(services.pool.fetchval, "select id from prospects limit 1")  # type: ignore[union-attr]
+    assert (
+        client.post(
+            f"/v1/prospects/{prospect_id}/erase", headers=token(owner, mfa=False)
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(f"/v1/prospects/{prospect_id}/erase", headers=token(owner)).status_code == 200
+    )
+    remaining = client.portal.call(services.pool.fetchval, "select count(*) from prospects")  # type: ignore[union-attr]
+    assert remaining == 0
+    assert client.get(f"/v1/deals/{deal_id}", headers=token(owner)).status_code == 404
+    suppressed = client.portal.call(  # type: ignore[union-attr]
+        partial(services.registry.is_suppressed, _tenant, email=BUYER, phone=None)
+    )
+    assert suppressed
 
     status = client.get("/v1/system", headers=token(viewer)).json()
     assert status["mode"] == "sandbox" and status["language_model"] == ["primary"]

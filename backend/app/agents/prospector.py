@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Protocol
@@ -61,6 +61,8 @@ class ProspectingResult:
     prospects: tuple[Prospect, ...]
     skipped: dict[str, int] = field(default_factory=dict)
     failed_sources: tuple[str, ...] = ()
+    # Firmographics from the source, by prospect id (industry, company size) for matching.
+    sources: Mapping[UUID, SourcedContact] = field(default_factory=dict)
 
 
 class Prospector:
@@ -89,6 +91,7 @@ class Prospector:
         contacts, failed = await self._collect(query)
         skipped: Counter[str] = Counter()
         prospects: list[Prospect] = []
+        origins: dict[UUID, SourcedContact] = {}
         seen: set[str] = set()
 
         for contact in contacts:
@@ -101,10 +104,11 @@ class Prospector:
                 skipped["invalid_record"] += 1
                 continue
             prospects.append(prospect)
+            origins[prospect.id] = contact
             if len(prospects) >= limit:
                 break
 
-        result = ProspectingResult(tuple(prospects), dict(skipped), tuple(failed))
+        result = ProspectingResult(tuple(prospects), dict(skipped), tuple(failed), origins)
         await self._publish(icp, result)
         return result
 

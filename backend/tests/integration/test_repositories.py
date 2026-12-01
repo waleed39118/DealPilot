@@ -409,3 +409,28 @@ def test_job_queue(database_url: str) -> None:
         assert await jobs.requeue_stuck(timedelta(minutes=30)) == 1
 
     with_db(database_url, body)
+
+
+def test_master_key_rotation_rewraps_data_keys(database_url: str) -> None:
+    from app.tools.rotate_keys import rotate
+
+    async def body(pool: asyncpg.Pool, cipher: TenantCipher, tenant: Any) -> None:
+        old_key, new_key = secrets.token_bytes(32), secrets.token_bytes(32)
+        old_ring = MasterKeyRing({1: old_key}, 1)
+        old_cipher = TenantCipher(pool, old_ring, secrets.token_bytes(32))
+        token = await old_cipher.encrypt(tenant, "test.value", "r1", "secret value")
+
+        rotating = MasterKeyRing({1: old_key, 2: new_key}, 2)
+        first = await rotate(pool, rotating, tenant_id=tenant)
+        assert (first.rewrapped, first.remaining, first.failed) == (1, 0, ())
+        again = await rotate(pool, rotating, tenant_id=tenant)
+        assert (again.rewrapped, again.remaining) == (0, 0)  # idempotent
+
+        # Keys this ring cannot read (other tenants' tests) are reported, not fatal.
+        everyone = await rotate(pool, rotating)
+        assert everyone.remaining == len(everyone.failed)
+
+        new_only = TenantCipher(pool, MasterKeyRing({2: new_key}, 2), secrets.token_bytes(32))
+        assert await new_only.decrypt(tenant, "test.value", "r1", token) == "secret value"
+
+    with_db(database_url, body)

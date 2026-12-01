@@ -149,6 +149,38 @@ async def pause_project(
 # ── Deals ───────────────────────────────────────────────────────────────────
 
 
+@router.get("/deals")
+async def list_deals(
+    project_id: UUID | None = None,
+    principal: Principal = Depends(require(*ANY)),
+    services: Services = Depends(get_services),
+) -> list[dict[str, Any]]:
+    rows = await services.pool.fetch(
+        "select d.id, d.project_id, d.stage, d.match_score, d.agreed_price, d.currency, "
+        "d.updated_at, p.full_name, p.company_name, p.country from deals d "
+        "join prospects p on p.id = d.prospect_id "
+        "where d.tenant_id = $1 and ($2::uuid is null or d.project_id = $2) "
+        "order by d.updated_at desc limit 200",
+        principal.tenant_id,
+        project_id,
+    )
+    return [
+        {
+            "id": str(r["id"]),
+            "project_id": str(r["project_id"]),
+            "stage": r["stage"],
+            "match_score": r["match_score"],
+            "agreed_price": str(r["agreed_price"]) if r["agreed_price"] is not None else None,
+            "currency": r["currency"],
+            "updated_at": r["updated_at"].isoformat(),
+            "prospect_name": r["full_name"],
+            "company_name": r["company_name"],
+            "country": r["country"],
+        }
+        for r in rows
+    ]
+
+
 @router.get("/deals/{deal_id}")
 async def get_deal(
     deal_id: UUID,

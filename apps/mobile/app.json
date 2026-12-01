@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "DealPilot",
+    "slug": "dealpilot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "dealpilot",
+    "ios": { "bundleIdentifier": "com.dealpilot.mobile", "supportsTablet": true },
+    "android": { "package": "com.dealpilot.mobile" },
+    "plugins": ["expo-secure-store", ["expo-notifications", { "color": "#0EA5E9" }]],
+    "extra": {
+      "supabaseUrl": "",
+      "supabaseAnonKey": "",
+      "apiUrl": "",
+      "eas": { "projectId": "" }
+    },
+    "updates": { "enabled": true, "checkAutomatically": "ON_LOAD", "fallbackToCacheTimeout": 0 },
+    "runtimeVersion": { "policy": "appVersion" }
+  }
+}

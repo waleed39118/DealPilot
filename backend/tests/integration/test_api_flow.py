@@ -301,6 +301,10 @@ def test_full_flow_through_the_api(system: Any) -> None:
     )
     detail = client.get(f"/v1/deals/{deal_id}", headers=token(viewer)).json()
     assert detail["stage"] == "contacted" and detail["messages"][0]["direction"] == "outbound"
+    listed = client.get("/v1/deals", headers=token(viewer)).json()
+    assert [(d["id"], d["company_name"], d["stage"]) for d in listed] == [
+        (deal_id, "Retail Co", "contacted")
+    ]
 
     # Customer replies by email; the agent answers through the guarded flow.
     assert (

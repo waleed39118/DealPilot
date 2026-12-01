@@ -1,0 +1,12 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": { "@dealpilot/shared": ["../../packages/shared/src"] }
+  },
+  "include": ["index.ts", "src", "../../packages/shared/src"]
+}

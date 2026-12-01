@@ -18,7 +18,7 @@ from decimal import Decimal
 from app.domain.actions import SendContract, SendInvoice
 from app.domain.models import Deal, PaymentTerm, Project, Prospect
 
-_TERMS_EN = {
+PAYMENT_TERMS_EN = {
     PaymentTerm.UPFRONT: "100% payable before delivery",
     PaymentTerm.NET_15: "payable within 15 days of invoice",
     PaymentTerm.NET_30: "payable within 30 days of invoice",
@@ -26,7 +26,7 @@ _TERMS_EN = {
     PaymentTerm.SPLIT_50_50: "50% on signature, 50% on delivery",
     PaymentTerm.MILESTONES: "payable per agreed milestones",
 }
-_TERMS_AR = {
+PAYMENT_TERMS_AR = {
     PaymentTerm.UPFRONT: "يُدفع المبلغ كاملاً قبل التسليم",
     PaymentTerm.NET_15: "يُدفع خلال 15 يوماً من تاريخ الفاتورة",
     PaymentTerm.NET_30: "يُدفع خلال 30 يوماً من تاريخ الفاتورة",
@@ -66,7 +66,8 @@ def render_contract(
             "",
             f"1. Scope / النطاق: {project.brief.name} — {project.brief.summary}",
             f"2. Price / السعر: {amount}",
-            f"3. Payment / الدفع: {_TERMS_EN[payment_term]} / {_TERMS_AR[payment_term]}",
+            f"3. Payment / الدفع: {PAYMENT_TERMS_EN[payment_term]} / "
+            f"{PAYMENT_TERMS_AR[payment_term]}",
             "4. This agreement becomes binding only when signed by both parties. / "
             "لا تصبح هذه الاتفاقية ملزمة إلا بعد توقيع الطرفين.",
             "",

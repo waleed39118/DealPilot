@@ -371,6 +371,7 @@ DealPilot/
 │   │   │   ├── deal_state.py         # آلة الحالة + الانتقالات المسموحة
 │   │   │   └── actions.py            # ProposedAction (رسالة، خصم، عقد…)
 │   │   ├── compliance/
+│   │   │   ├── unsubscribe.py        # روابط إلغاء اشتراك موقعة
 │   │   │   ├── decision.py           # أنواع القرار المشتركة وترتيب أولويتها
 │   │   │   ├── guardrails.py         # ALLOW / DEFER / REQUIRE_APPROVAL / DENY
 │   │   │   ├── channel_policy.py     # مصفوفة القنوات والموافقات
@@ -396,11 +397,12 @@ DealPilot/
 │   │   │   └── closer.py
 │   │   ├── channels/
 │   │   │   ├── base.py               # واجهة OutboundChannel + idempotency
-│   │   │   ├── email_sendgrid.py
-│   │   │   ├── email_resend.py
-│   │   │   ├── whatsapp_twilio.py
-│   │   │   ├── voice_twilio.py       # ConversationRelay
-│   │   │   └── fax_provider.py
+│   │   │   ├── email_sendgrid.py     # البريد الأساسي (+ رؤوس إلغاء الاشتراك بنقرة واحدة)
+│   │   │   ├── email_resend.py       # البريد الاحتياطي (Idempotency-Key)
+│   │   │   ├── twilio.py             # واتساب (قوالب معتمدة) + المكالمات + TwiML
+│   │   │   ├── voice_relay.py        # جلسة المكالمة الذكية (أسئلة ومواعيد فقط، بلا أسعار)
+│   │   │   ├── fax_http.py           # محوّل فاكس عام عبر HTTPS
+│   │   │   └── executor.py           # تنفيذ الإجراء المسموح عبر القناة الصحيحة
 │   │   ├── data_sources/
 │   │   │   ├── base.py               # الاستعلام وجهة الاتصال وواجهات المصادر
 │   │   │   ├── countries.py          # أسماء الدول ومناطقها الزمنية
@@ -408,9 +410,7 @@ DealPilot/
 │   │   │   ├── hunter.py             # التحقق من صلاحية البريد
 │   │   │   └── mock.py               # لوضع sandbox والاختبارات (عناوين example.com فقط)
 │   │   ├── closing/
-│   │   │   ├── contracts.py          # توليد العقد من قالب
-│   │   │   ├── esign.py
-│   │   │   └── invoicing.py          # Stripe Invoicing
+│   │   │   └── invoicing.py          # Stripe Invoicing (العقد نفسه في agents/closer.py)
 │   │   ├── telemetry/
 │   │   │   ├── events.py             # ActivityEvent + EventBus
 │   │   │   └── push.py               # Expo Push

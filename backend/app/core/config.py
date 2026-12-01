@@ -131,9 +131,20 @@ class Settings(BaseSettings):
     twilio_voice_number: str = ""
     twilio_whatsapp_sender: str = ""
 
+    twilio_whatsapp_template_ar: str = Field(
+        default="", description="Approved first-contact template (Content SID), Arabic."
+    )
+    twilio_whatsapp_template_en: str = Field(
+        default="", description="Approved first-contact template (Content SID), English."
+    )
+
     # ── Fax ─────────────────────────────────────────────────────────────────
     fax_provider: str = ""
+    fax_api_url: str = ""
     fax_api_key: SecretStr | None = None
+
+    # ── Invoicing ───────────────────────────────────────────────────────────
+    stripe_secret_key: SecretStr | None = None
 
     # ── Licensed prospect-data providers ────────────────────────────────────
     apollo_api_key: SecretStr | None = None
@@ -166,6 +177,7 @@ class Settings(BaseSettings):
         "pdl_api_key",
         "hunter_api_key",
         "expo_access_token",
+        "stripe_secret_key",
         "master_encryption_previous_keys",
         mode="before",
     )

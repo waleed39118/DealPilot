@@ -25,7 +25,7 @@ dependencies = [
 # Check tools are pinned so local runs and CI give identical results.
 dev = [
     "pytest==9.2.0",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
     "mypy==2.4.1",
     "asyncpg-stubs>=0.30",
 ]
